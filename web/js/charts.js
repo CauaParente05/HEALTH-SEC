@@ -22,6 +22,13 @@ const charts = {
     return { svg, y };
   },
 
+  // Gráfico em largura dupla (para figuras que ocupam a linha inteira do painel).
+  largo(fn, largura = 1040) {
+    const L = charts.L;
+    charts.L = largura;
+    try { return fn(); } finally { charts.L = L; }
+  },
+
   svg(corpo, rotulo) {
     return `<svg viewBox="0 0 ${charts.L} ${charts.A}" role="img" aria-label="${ui.esc(rotulo)}">${corpo}</svg>`;
   },
@@ -30,7 +37,7 @@ const charts = {
     const h = yBase - yTopo;
     if (h <= 0) return '';
     const r = Math.min(4, larg / 2, h);
-    return `<path class="marca" fill="${cor}" data-tip="${ui.esc(tip)}"
+    return `<path class="marca v" fill="${cor}" data-tip="${ui.esc(tip)}"
       d="M${x},${yBase} V${yTopo + r} Q${x},${yTopo} ${x + r},${yTopo} H${x + larg - r}
          Q${x + larg},${yTopo} ${x + larg},${yTopo + r} V${yBase} Z"/>`;
   },
@@ -67,7 +74,7 @@ const charts = {
     if (tendencia) {
       corpo += `<polyline class="tendencia" points="${tendencia.map((v, i) => `${x(i)},${y(Math.max(0, v))}`).join(' ')}"/>`;
     }
-    corpo += `<polyline class="traco" points="${valores.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+    corpo += `<polyline class="traco" pathLength="1" points="${valores.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
     valores.forEach((v, i) => {
       corpo += `<circle class="ponto" cx="${x(i)}" cy="${y(v)}" r="3.5"/>`;
       corpo += `<rect class="alvo" x="${x(i) - passo / 2}" y="${M.top}" width="${passo}" height="${A - M.top - M.bottom}"
@@ -94,7 +101,7 @@ const charts = {
       corpo += `<text class="rotulo" x="${esq - 8}" y="${y + alt / 2 + 4}" text-anchor="end">${ui.esc(it.rotulo)}</text>`;
       if (w > 0) {
         const r = Math.min(4, w);
-        corpo += `<path class="marca" fill="${it.cor}" data-tip="${ui.esc(it.dica ?? it.rotulo)}: ${ui.esc(texto)}"
+        corpo += `<path class="marca h" fill="${it.cor}" data-tip="${ui.esc(it.dica ?? it.rotulo)}: ${ui.esc(texto)}"
           d="M${esq},${y} H${esq + w - r} Q${esq + w},${y} ${esq + w},${y + r} V${y + alt - r}
              Q${esq + w},${y + alt} ${esq + w - r},${y + alt} H${esq} Z"/>`;
       }

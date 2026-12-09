@@ -2,24 +2,75 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121c29">
+  <meta name="description" content="Sala de Vacina: gestão de imunização da rede de UBS, com aplicação de doses, estoque, lotes e indicadores de cobertura.">
   <title>Sala de Vacina · UBS</title>
+  <link rel="icon" href="img/marca.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header>
-    <h1>Sala de Vacina</h1>
-    <nav>
-      <button data-aba="dashboard">Dashboard</button>
-      <button data-aba="consultas">Consultas</button>
-      <button data-aba="pacientes">Pacientes</button>
-      <button data-aba="estoque">Estoque</button>
-      <button data-aba="lotes">Lotes</button>
-      <button data-aba="profissionais">Profissionais</button>
-      <button data-aba="rotinas">Rotinas do banco</button>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <aside class="lateral">
+    <div class="marca">
+      <svg class="marca-icone" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor"/>
+        <path d="M23 17c0 4.2-2.9 6.3-6.4 7.5a.9.9 0 0 1-.56 0C12.5 23.3 9.6 21.2 9.6 17v-5.8c0-.46.38-.84.84-.84 1.7 0 3.75-1 5.2-2.27a.98.98 0 0 1 1.27 0c1.46 1.28 3.5 2.27 5.2 2.27.46 0 .84.38.84.84Z" fill="none" stroke="var(--lateral)" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M13.4 16.4h5.8M16.3 13.5v5.8" stroke="var(--lateral)" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <strong>Sala de Vacina</strong>
+        <span>Gestão de imunização</span>
+      </div>
+    </div>
+
+    <nav id="nav-principal" aria-label="Seções">
+      <span class="nav-grupo">Visão geral</span>
+      <button data-aba="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Painel</span>
+      </button>
+      <button data-aba="consultas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+        <span>Análises</span>
+      </button>
+
+      <span class="nav-grupo">Cadastros</span>
+      <button data-aba="pacientes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Pacientes</span>
+      </button>
+      <button data-aba="profissionais">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>
+        <span>Profissionais</span>
+      </button>
+      <button data-aba="lotes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+        <span>Lotes</span>
+      </button>
+      <button data-aba="estoque">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/></svg>
+        <span>Estoque</span>
+      </button>
+
+      <span class="nav-grupo">Sala de vacina</span>
+      <button data-aba="rotinas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/></svg>
+        <span>Operações</span>
+      </button>
     </nav>
-  </header>
-  <main>
+
+    <div class="lateral-rodape">
+      <p class="status"><span class="status-ponto" aria-hidden="true"></span><span id="status-banco" role="status">Conectando…</span></p>
+      <p class="credito">Projeto de Banco de Dados · 2026.2</p>
+    </div>
+  </aside>
+
+  <main id="conteudo" tabindex="-1">
     <section id="aba-dashboard" class="aba"></section>
     <section id="aba-consultas" class="aba"></section>
     <section id="aba-pacientes" class="aba"></section>
@@ -28,26 +79,30 @@
     <section id="aba-profissionais" class="aba"></section>
     <section id="aba-rotinas" class="aba"></section>
   </main>
+
   <div hidden>
-    <form id="form-excluir" style="display: flex; flex-direction: column; align-items: stretch; gap: 16px; margin: 0;">
-      <p id="msg-excluir" style="margin: 0; font-size: 16px; color: #1c2430;"></p>
-      <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 12px;">
+    <form id="form-excluir" class="form-confirmar">
+      <p id="msg-excluir"></p>
+      <div class="form-acoes">
         <button type="button" id="cancelar-excluir" class="secundario">Cancelar</button>
-        <button type="submit" class="perigo">Sim, confirmar</button>
+        <button type="submit" class="perigo cheio">Sim, confirmar</button>
       </div>
     </form>
   </div>
+
   <div id="modal-fundo" class="modal-oculto">
-    <div id="modal-caixa">
+    <div id="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
       <div class="modal-cabecalho">
         <h2 id="modal-titulo">Editar</h2>
-        <button type="button" id="modal-fechar">&times;</button>
+        <button type="button" id="modal-fechar" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
-      <div id="modal-conteudo">
-      </div>
+      <div id="modal-conteudo"></div>
     </div>
   </div>
-  <div id="toast"></div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/api.js"></script>
   <script src="js/charts.js"></script>

@@ -11,89 +11,92 @@ const rotinas = {
     const hoje = new Date().toISOString().slice(0, 10);
 
     aba.innerHTML = `
-      <h2>Funções, procedimentos e triggers</h2>
-      <p class="vazio">Objetos criados na Etapa 05 (<code>db/funcoes.sql</code>, <code>db/procedimentos.sql</code>,
-        <code>db/triggers.sql</code>), executados direto no banco. As ações que gravam rodam em transação.</p>
+      ${ui.cabecalho({
+        num: '07', sobre: 'Sala de vacina', titulo: 'Operações',
+        lede: 'O dia a dia da sala: aplicar e cancelar doses, dar baixa no estoque e conferir as regras que o sistema aplica sozinho. Tudo o que grava fica registrado no histórico.',
+      })}
 
       <div class="rotinas">
-        <article class="rotina">
-          <div class="rotina-topo"><span class="tipo">Função</span><h3>fn_situacao_dose(status, data_prevista)</h3></div>
-          <p class="pergunta">Devolve a situação real da dose: uma PENDENTE com data prevista vencida vira ATRASADA.</p>
-          <form id="form-fn-situacao">
-            <select name="status" required>
-              <option value="PENDENTE">PENDENTE</option>
-              <option value="APLICADA">APLICADA</option>
-              <option value="CANCELADA">CANCELADA</option>
-            </select>
-            <label>Data prevista <input name="data_prevista" type="date" value="${hoje}" required></label>
-            <button type="submit">Executar</button>
-            <span id="res-fn-situacao" class="resultado-rotina"></span>
+        <article class="rotina larga destaque">
+          <div class="rotina-topo"><span class="tipo">Ação</span><h3>Registrar aplicação de dose</h3></div>
+          <p class="pergunta">Escolha a UBS, a dose pendente, o lote e quem aplicou. A dose passa a constar como aplicada hoje,
+            o estoque do lote perde uma unidade e a mudança entra no histórico de alterações.</p>
+          <form id="form-pr-aplicar" class="form-grade">
+            ${ui.campo('UBS da aplicação', `<select name="cnes" required><option value="">Selecione</option>${ubsOpc}</select>`)}
+            ${ui.campo('Dose pendente', '<select name="dose" required disabled><option value="">Escolha a UBS primeiro</option></select>', 'largo')}
+            ${ui.campo('Lote', '<select name="id_lote" required disabled><option value="">Lote</option></select>')}
+            ${ui.campo('Profissional', '<select name="id_profissional" required disabled><option value="">Profissional</option></select>')}
+            ${ui.campo('Local anatômico', '<input name="local_anatomico" placeholder="Ex.: deltoide esquerdo" maxlength="30">')}
+            <div class="form-acoes">
+              <button type="button" id="btn-cancelar-dose" class="perigo">Cancelar a dose</button>
+              <button type="submit">Registrar aplicação</button>
+            </div>
           </form>
-          <h4>Aplicada a todas as doses registradas</h4>
-          <form id="form-fn-situacao-ubs">
-            <label>UBS do paciente <select name="cnes"><option value="">Todas</option>${ubsOpc}</select></label>
-          </form>
-          <div id="graf-fn-situacao"></div>
-        </article>
-
-        <article class="rotina">
-          <div class="rotina-topo"><span class="tipo">Função</span><h3>fn_saldo_aplicavel(cnes, codigo_vacina)</h3></div>
-          <p class="pergunta">Soma o estoque da vacina na UBS considerando só lotes dentro da validade.
-            A diferença para o saldo total são doses em lotes vencidos.</p>
-          <form id="form-fn-saldo">
-            <label>UBS <select name="cnes" required>${ubsOpc}</select></label>
-          </form>
-          <div id="graf-fn-saldo"></div>
-        </article>
-
-        <article class="rotina larga">
-          <div class="rotina-topo"><span class="tipo">Procedimento</span><h3>pr_registrar_aplicacao_dose(...)</h3></div>
-          <p class="pergunta">Marca a dose pendente como APLICADA hoje e dá baixa de 1 dose no estoque do lote.
-            A mudança de status dispara o trigger <code>trg_auditoria_status_dose</code>, que grava em <code>Log_Status_Dose</code>.</p>
-          <form id="form-pr-aplicar">
-            <label>UBS da aplicação <select name="cnes" required><option value="">Selecione</option>${ubsOpc}</select></label>
-            <select name="dose" required disabled><option value="">Dose pendente (escolha a UBS)</option></select>
-            <select name="id_lote" required disabled><option value="">Lote</option></select>
-            <select name="id_profissional" required disabled><option value="">Profissional</option></select>
-            <input name="local_anatomico" placeholder="Local anatômico" maxlength="30">
-            <button type="submit">CALL pr_registrar_aplicacao_dose</button>
-            <button type="button" id="btn-cancelar-dose" class="secundario">Cancelar a dose (UPDATE)</button>
-          </form>
-          <p class="vazio">Lista as doses pendentes dos pacientes da UBS cuja vacina tem saldo aplicável nela
-            (<code>fn_saldo_aplicavel &gt; 0</code>). "Cancelar a dose" faz um UPDATE simples, que também dispara o trigger de auditoria.</p>
+          <p class="nota">Aparecem só as doses pendentes de pacientes desta UBS cuja vacina tem estoque dentro da validade aqui.
+            "Cancelar a dose" marca a dose como cancelada, e isso também fica no histórico.</p>
           <div id="res-pr-aplicar"></div>
         </article>
 
         <article class="rotina larga">
-          <div class="rotina-topo"><span class="tipo">Procedimento com cursor</span><h3>pr_baixa_estoque_fifo(cnes, codigo_vacina, qtd)</h3></div>
-          <p class="pergunta">Dá baixa de uma quantidade percorrendo os lotes da vacina na UBS do que vence primeiro
-            para o que vence por último (FIFO por validade), lote a lote.</p>
-          <form id="form-pr-fifo">
-            <label>UBS <select name="cnes" required><option value="">Selecione</option>${ubsOpc}</select></label>
-            <select name="codigo_vacina" required><option value="">Vacina</option>${vacOpc}</select>
-            <input name="quantidade" type="number" min="1" placeholder="Quantidade" required>
-            <button type="submit">CALL pr_baixa_estoque_fifo</button>
+          <div class="rotina-topo"><span class="tipo">Ação</span><h3>Baixa de estoque por validade</h3></div>
+          <p class="pergunta">Dá baixa de uma quantidade de doses começando pelo lote que vence primeiro, lote a lote,
+            para que nada se perca por vencimento.</p>
+          <form id="form-pr-fifo" class="form-linha">
+            ${ui.campo('UBS', `<select name="cnes" required><option value="">Selecione</option>${ubsOpc}</select>`)}
+            ${ui.campo('Vacina', `<select name="codigo_vacina" required><option value="">Selecione</option>${vacOpc}</select>`, 'largo')}
+            ${ui.campo('Quantidade', '<input name="quantidade" type="number" min="1" inputmode="numeric" required>', 'estreito')}
+            <button type="submit">Dar baixa</button>
           </form>
           <div id="res-pr-fifo"></div>
         </article>
 
         <article class="rotina">
-          <div class="rotina-topo"><span class="tipo">Trigger</span><h3>trg_bloqueia_lote_vencido_entrada</h3></div>
-          <p class="pergunta">BEFORE INSERT em Lote: recusa lote com validade já expirada. O teste tenta o INSERT
-            de verdade e sempre desfaz (ROLLBACK).</p>
-          <form id="form-trg-lote">
-            <select name="codigo_vacina" required>${vacOpc}</select>
-            <label>Validade <input name="data_validade" type="date" required></label>
-            <button type="submit">Testar INSERT</button>
+          <div class="rotina-topo"><span class="tipo">Verificação</span><h3>Situação de uma dose</h3></div>
+          <p class="pergunta">Uma dose pendente cuja data prevista já passou conta como atrasada. Teste com uma situação e uma data:</p>
+          <form id="form-fn-situacao" class="form-linha">
+            ${ui.campo('Situação registrada', `<select name="status" required>
+                <option value="PENDENTE">Pendente</option>
+                <option value="APLICADA">Aplicada</option>
+                <option value="CANCELADA">Cancelada</option>
+              </select>`)}
+            ${ui.campo('Data prevista', `<input name="data_prevista" type="date" value="${hoje}" required>`)}
+            <button type="submit" class="secundario">Verificar</button>
+            <span id="res-fn-situacao" class="resultado-rotina" aria-live="polite"></span>
           </form>
-          <div id="res-trg-lote"></div>
+          <h4>Em todas as doses registradas</h4>
+          <form id="form-fn-situacao-ubs" class="form-linha">
+            ${ui.campo('UBS do paciente', `<select name="cnes"><option value="">Todas</option>${ubsOpc}</select>`)}
+          </form>
+          <div id="graf-fn-situacao"></div>
         </article>
 
         <article class="rotina">
-          <div class="rotina-topo"><span class="tipo">Trigger</span><h3>trg_auditoria_status_dose</h3></div>
-          <p class="pergunta">AFTER UPDATE em Registro_Dose: toda mudança de status vira uma linha em
-            <code>Log_Status_Dose</code>. Últimas 100 entradas:</p>
-          <button type="button" id="btn-log" class="secundario">Atualizar log</button>
+          <div class="rotina-topo"><span class="tipo">Indicador</span><h3>Saldo aplicável por vacina</h3></div>
+          <p class="pergunta">Quanto do estoque de cada vacina ainda pode ser usado na UBS, contando só lotes dentro da validade.
+            A diferença para o saldo total são doses em lotes vencidos.</p>
+          <form id="form-fn-saldo" class="form-linha">
+            ${ui.campo('UBS', `<select name="cnes" required>${ubsOpc}</select>`)}
+          </form>
+          <div id="graf-fn-saldo"></div>
+        </article>
+
+        <article class="rotina larga">
+          <div class="rotina-topo"><span class="tipo">Regra automática</span><h3>Bloqueio de lote vencido</h3></div>
+          <p class="pergunta">O sistema recusa sozinho o cadastro de um lote com validade já expirada.
+            Teste a regra: a simulação é sempre desfeita e nada fica gravado.</p>
+          <form id="form-trg-lote" class="form-linha">
+            ${ui.campo('Vacina', `<select name="codigo_vacina" required>${vacOpc}</select>`, 'largo')}
+            ${ui.campo('Validade', '<input name="data_validade" type="date" required>')}
+            <button type="submit" class="secundario">Testar regra</button>
+          </form>
+          <div id="res-trg-lote" aria-live="polite"></div>
+        </article>
+
+        <article class="rotina larga">
+          <div class="rotina-topo"><span class="tipo">Auditoria</span><h3>Histórico de alterações</h3></div>
+          <p class="pergunta">Toda mudança de situação de uma dose é registrada automaticamente, com data e responsável.
+            Últimas 100 alterações:</p>
+          <button type="button" id="btn-log" class="secundario">Atualizar histórico</button>
           <div id="res-log"></div>
         </article>
       </div>`;
@@ -108,7 +111,7 @@ const rotinas = {
 
     enviar('form-fn-situacao', async d => {
       const r = await api.get('/api/rotinas/fn-situacao-dose', d);
-      $('res-fn-situacao').innerHTML = `→ ${ui.selo(r.situacao)}`;
+      $('res-fn-situacao').innerHTML = `<span class="seta" aria-hidden="true">→</span> ${ui.selo(r.situacao)}`;
     });
     $('form-fn-situacao-ubs').addEventListener('change', () => rotinas.situacaoRegistradas());
     $('form-fn-saldo').addEventListener('change', () => rotinas.saldo());
@@ -120,7 +123,7 @@ const rotinas = {
     $('btn-cancelar-dose').addEventListener('click', () => rotinas.cancelar().catch(console.error));
 
     enviar('form-pr-fifo', async d => {
-      if (!(await modal.confirmar(`Dar baixa de ${d.quantidade} dose(s) no estoque? A alteração é gravada no banco.`))) return;
+      if (!(await modal.confirmar(`Dar baixa de ${d.quantidade} dose(s) no estoque? A alteração fica gravada.`))) return;
       const r = await api.post('/api/rotinas/pr-baixa-estoque-fifo', d);
       $('res-pr-fifo').innerHTML = rotinas.mostrarFifo(r);
     });
@@ -128,7 +131,7 @@ const rotinas = {
     enviar('form-trg-lote', async d => {
       const r = await api.post('/api/rotinas/testar-lote-vencido', d);
       $('res-trg-lote').innerHTML = `<p class="consulta-mensagem ${r.bloqueado ? 'erro' : 'sucesso'}">
-        <b>${r.bloqueado ? 'Bloqueado pelo trigger' : 'Aceito'}</b>: ${ui.esc(r.mensagem)}</p>`;
+        <b>${r.bloqueado ? 'Bloqueado pela regra' : 'Aceito'}</b> ${ui.esc(r.mensagem)}</p>`;
     });
     $('btn-log').addEventListener('click', () => rotinas.log().catch(console.error));
   },
@@ -142,8 +145,8 @@ const rotinas = {
       valor: Number(l.doses), pct: Number(l.percentual),
     }));
     document.getElementById('graf-fn-situacao').innerHTML = itens.length
-      ? `<figure class="sem-borda">${charts.barrasH({ itens, rotulo: 'Doses por fn_situacao_dose' })}</figure>`
-      : '<p class="vazio">Sem doses.</p>';
+      ? `<figure class="sem-borda">${charts.barrasH({ itens, rotulo: 'Doses por situação' })}</figure>`
+      : '<p class="vazio aviso">Sem doses.</p>';
   },
 
   async saldo() {
@@ -151,7 +154,7 @@ const rotinas = {
     const linhas = (await api.get('/api/rotinas/fn-saldo-aplicavel', { cnes }))
       .filter(l => Number(l.saldo_total) > 0);
     const alvo = document.getElementById('graf-fn-saldo');
-    if (!linhas.length) { alvo.innerHTML = '<p class="vazio">Esta UBS não tem estoque.</p>'; return; }
+    if (!linhas.length) { alvo.innerHTML = '<p class="vazio aviso">Esta UBS não tem estoque.</p>'; return; }
 
     const aplicavel = linhas.reduce((s, l) => s + Number(l.saldo_aplicavel), 0);
     const total = linhas.reduce((s, l) => s + Number(l.saldo_total), 0);
@@ -163,13 +166,13 @@ const rotinas = {
     }));
     alvo.innerHTML = `
       <div class="cards mini">
-        <div class="card"><span>Saldo aplicável</span><b>${charts.num(aplicavel)}</b></div>
-        <div class="card"><span>Saldo total</span><b>${charts.num(total)}</b></div>
-        <div class="card"><span>Em lotes vencidos</span><b>${charts.num(total - aplicavel)}</b></div>
+        <div class="kpi bom"><span class="kpi-rotulo">Saldo aplicável</span><b class="kpi-valor">${charts.num(aplicavel)}</b></div>
+        <div class="kpi"><span class="kpi-rotulo">Saldo total</span><b class="kpi-valor">${charts.num(total)}</b></div>
+        <div class="kpi critico"><span class="kpi-rotulo">Em lotes vencidos</span><b class="kpi-valor">${charts.num(total - aplicavel)}</b></div>
       </div>
       <figure class="sem-borda">${charts.barrasH({ itens, rotulo: 'Saldo aplicável por vacina' })}
         ${charts.legenda([{ nome: 'Todo o estoque é aplicável', cor: 'var(--serie-1)' }, { nome: 'Parte do estoque está vencida', cor: 'var(--critico)' }])}
-        <details><summary>Ver dados</summary>${ui.tabela(linhas.map(l => ({ Vacina: l.vacina, 'Saldo aplicável (função)': l.saldo_aplicavel, 'Saldo total': l.saldo_total })))}</details>
+        <details><summary>Ver dados</summary>${ui.tabela(linhas.map(l => ({ Vacina: l.vacina, 'Saldo aplicável': l.saldo_aplicavel, 'Saldo total': l.saldo_total })))}</details>
       </figure>`;
   },
 
@@ -184,8 +187,8 @@ const rotinas = {
       api.get('/api/profissionais', { cnes }),
     ]);
     rotinas.dosesAplicaveis = doses;
-    f.elements.dose.innerHTML = `<option value="">${doses.length ? `Dose pendente (${doses.length})` : 'Nenhuma dose aplicável nesta UBS'}</option>` +
-      doses.map((d, i) => `<option value="${i}">${ui.esc(d.paciente)} · ${ui.esc(d.vacina)} dose ${d.numero_dose} · prevista ${ui.esc(d.data_prevista)}${d.situacao === 'ATRASADA' ? ' (atrasada)' : ''}</option>`).join('');
+    f.elements.dose.innerHTML = `<option value="">${doses.length ? `Selecione (${doses.length} pendentes)` : 'Nenhuma dose aplicável nesta UBS'}</option>` +
+      doses.map((d, i) => `<option value="${i}">${ui.esc(d.paciente)} · ${ui.esc(d.vacina)} dose ${d.numero_dose} · prevista ${ui.esc(ui.data(d.data_prevista))}${d.situacao === 'ATRASADA' ? ' (atrasada)' : ''}</option>`).join('');
     f.elements.id_profissional.innerHTML = '<option value="">Profissional</option>' +
       profs.map(p => `<option value="${ui.esc(p.id_profissional)}">${ui.esc(p.nome)} (${ui.esc(profissionais.CARGOS[p.cargo] ?? p.cargo)})</option>`).join('');
     f.elements.id_lote.innerHTML = '<option value="">Lote</option>';
@@ -197,7 +200,7 @@ const rotinas = {
     if (!d) { f.elements.id_lote.innerHTML = '<option value="">Lote</option>'; return; }
     const lotes = await api.get('/api/rotinas/lotes-aplicaveis', { cnes: f.elements.cnes.value, codigo_vacina: d.codigo_vacina });
     f.elements.id_lote.innerHTML = lotes.map(l =>
-      `<option value="${ui.esc(l.id_lote)}">${ui.esc(l.numero_lote)} · vence ${ui.esc(l.data_validade)} · ${ui.esc(l.quantidade_disponivel)} em estoque</option>`).join('');
+      `<option value="${ui.esc(l.id_lote)}">${ui.esc(l.numero_lote)} · vence ${ui.esc(ui.data(l.data_validade))} · ${ui.esc(l.quantidade_disponivel)} em estoque</option>`).join('');
   },
 
   doseEscolhida() {
@@ -214,7 +217,7 @@ const rotinas = {
       ...dados, dose: undefined, cns: d.cns, codigo_vacina: d.codigo_vacina, numero_dose: d.numero_dose,
     });
     rotinas.mostrarAntesDepois(r, `${d.paciente} · ${d.vacina} dose ${d.numero_dose}`);
-    ui.toast('Dose aplicada pela procedure');
+    ui.toast('Aplicação registrada');
     await Promise.all([rotinas.carregarDoses(), rotinas.log(), rotinas.situacaoRegistradas(), rotinas.saldo()]);
   },
 
@@ -229,17 +232,21 @@ const rotinas = {
 
   mostrarAntesDepois(r, titulo) {
     const campos = Object.keys(r.depois).filter(c => c !== 'estoque_do_lote' || r.antes[c] !== null);
+    const valor = (c, v) => v === null || v === undefined ? '—'
+      : /status|situacao/.test(c) && ui.CLASSE_SELO[v] !== undefined ? ui.selo(v) : ui.esc(ui.data(v));
     document.getElementById('res-pr-aplicar').innerHTML = `
-      <h4>${ui.esc(titulo)}</h4>
-      <table class="antes-depois">
-        <thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead>
-        <tbody>${campos.map(c => {
-          const mudou = String(r.antes[c]) !== String(r.depois[c]);
-          return `<tr class="${mudou ? 'mudou' : ''}"><td>${ui.esc(c)}</td><td>${ui.esc(r.antes[c] ?? '—')}</td><td>${ui.esc(r.depois[c] ?? '—')}</td></tr>`;
-        }).join('')}</tbody>
-      </table>
-      <h4>Gravado pelo trigger em Log_Status_Dose</h4>
-      ${ui.tabela(r.log)}`;
+      <div class="resultado-bloco">
+        <h4>${ui.esc(titulo)}</h4>
+        <div class="tabela-env"><table class="antes-depois">
+          <thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead>
+          <tbody>${campos.map(c => {
+            const mudou = String(r.antes[c]) !== String(r.depois[c]);
+            return `<tr class="${mudou ? 'mudou' : ''}"><td>${ui.esc(ui.rotulo(c))}</td><td>${valor(c, r.antes[c])}</td><td>${valor(c, r.depois[c])}</td></tr>`;
+          }).join('')}</tbody>
+        </table></div>
+        <h4>Registrado no histórico de alterações</h4>
+        ${ui.tabela(r.log)}
+      </div>`;
   },
 
   mostrarFifo(r) {
@@ -248,10 +255,10 @@ const rotinas = {
       { nome: 'Depois', cor: 'var(--serie-1)', valores: r.lotes.map(l => l.depois) },
     ];
     return `
-      <div class="cards mini">
-        <div class="card"><span>Solicitado</span><b>${charts.num(r.solicitado)}</b></div>
-        <div class="card"><span>Baixado</span><b>${charts.num(r.baixado)}</b></div>
-        <div class="card"><span>Não atendido (sem saldo)</span><b>${charts.num(r.nao_atendido)}</b></div>
+      <div class="kpis-mini">
+        <div class="kpi"><span class="kpi-rotulo">Solicitado</span><b class="kpi-valor">${charts.num(r.solicitado)}</b></div>
+        <div class="kpi bom"><span class="kpi-rotulo">Baixado</span><b class="kpi-valor">${charts.num(r.baixado)}</b></div>
+        <div class="kpi critico"><span class="kpi-rotulo">Não atendido (sem saldo)</span><b class="kpi-valor">${charts.num(r.nao_atendido)}</b></div>
       </div>
       <figure class="sem-borda">
         ${charts.barrasAgrupadas({ categorias: r.lotes.map(l => l.numero_lote), series, rotulo: 'Estoque por lote antes e depois da baixa' })}

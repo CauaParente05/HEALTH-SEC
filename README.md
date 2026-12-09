@@ -19,15 +19,15 @@ procedimentos e triggers, consultas e views, e um dashboard estatístico. **Todo
 
 | Aba | O que faz | Requisito da entrega |
 |---|---|---|
-| **Dashboard** | 8 indicadores e 8 gráficos com filtros de UBS, período, vacina e sexo (detalhes abaixo) | Dashboard estatístico integrado |
-| **Consultas** | as 14 consultas (Etapa 03) e as 2 views (Etapa 04), cada uma com indicadores, 1 ou 2 gráficos, filtros na tela (busca e por coluna) e tabela ordenável; parâmetros enviados ao banco (paciente, lote; nas views: UBS, vacina, situação, validade) | Consultas e views |
+| **Painel** | 8 indicadores e 8 gráficos com filtros de UBS, período, vacina e sexo (detalhes abaixo) | Dashboard estatístico integrado |
+| **Análises** | as 14 consultas (Etapa 03) e as 2 views (Etapa 04), cada uma com indicadores, 1 ou 2 gráficos, filtros na tela (busca e por coluna) e tabela ordenável; parâmetros enviados ao banco (paciente, lote; nas views: UBS, vacina, situação, validade) | Consultas e views |
 | **Pacientes** | CRUD de `Paciente` (grava junto `Prontuario` e `Paciente_Telefone`) | CRUD (1/4) |
 | **Estoque** | CRUD de `Estoque_UBS` (entrada, ajuste, remoção), com checagem da quantidade total do lote | CRUD (2/4) |
 | **Lotes** | CRUD de `Lote`, com situação da validade, total em estoque e doses aplicadas | CRUD (3/4) |
 | **Profissionais** | CRUD de `Profissional` (especialização disjunta: só o campo do cargo é gravado) | CRUD (4/4) |
-| **Rotinas do banco** | executa e mostra o efeito de cada objeto da Etapa 05 (tabela abaixo) | Funções, procedimentos e triggers |
+| **Operações** | executa e mostra o efeito de cada objeto da Etapa 05 (tabela abaixo) | Funções, procedimentos e triggers |
 
-**Etapa 05 na interface** (aba Rotinas do banco, salvo indicação):
+**Etapa 05 na interface** (aba Operações, salvo indicação):
 
 | Objeto | Como aparece |
 |---|---|
@@ -39,7 +39,7 @@ procedimentos e triggers, consultas e views, e um dashboard estatístico. **Todo
 | `trg_bloqueia_lote_vencido_entrada` | botão de teste (INSERT real com ROLLBACK) e no cadastro da aba Lotes |
 | `trg_profissional_bu`, CHECKs e FKs | aparecem como mensagens de erro em português nos CRUDs (ex.: supervisor de si mesmo, excluir lote em uso) |
 
-**Dashboard**:
+**Painel (dashboard)**:
 
 - **Indicadores:** pacientes cadastrados, doses aplicadas no período (com variação % em relação ao período
   anterior de mesmo tamanho), média mensal, % de doses em dia, doses atrasadas, estoque válido, estoque vencido
@@ -65,6 +65,7 @@ procedimentos e triggers, consultas e views, e um dashboard estatístico. **Todo
 
 ```
 HEALTH-SEC/
+├── DESIGN.md                       direção visual do front: cores, tipografia, layout e motion
 ├── config/app.properties.example   modelo de configuração (copie para app.properties)
 ├── db/00_usuario_app.sql.example   cria o usuário da aplicação (copie e ponha sua senha)
 ├── db/criacao_tabelas.sql          Etapa 02: banco, 12 tabelas, 7 triggers de integridade
@@ -86,21 +87,22 @@ HEALTH-SEC/
 │   ├── api/Routes.java             todos os endpoints: MÉTODO + caminho -> método do DAO
 │   └── dao/                        *** todo o SQL da aplicação *** (um DAO por funcionalidade)
 │       ├── DashboardDao.java       indicadores e estatísticas do dashboard (filtros comuns em Filtro)
-│       ├── ConsultaDao.java        as 14 consultas (aba Consultas)
-│       ├── ViewDao.java            as views da Etapa 04, com filtros (aba Consultas)
-│       ├── RotinaDao.java          funções, procedimentos e triggers da Etapa 05 (aba Rotinas do banco)
+│       ├── ConsultaDao.java        as 14 consultas (aba Análises)
+│       ├── ViewDao.java            as views da Etapa 04, com filtros (aba Análises)
+│       ├── RotinaDao.java          funções, procedimentos e triggers da Etapa 05 (aba Operações)
 │       ├── PacienteDao, EstoqueDao, LoteDao, ProfissionalDao   os 4 CRUDs
 │       └── CatalogoDao.java        listas para selects (pacientes, vacinas)
 └── web/                            front servido pelo próprio Java em http://localhost:8080
     ├── index.html                  página única, uma <section> por aba
-    ├── css/style.css
+    ├── css/style.css               tokens e estilos (regras visuais em DESIGN.md)
+    ├── img/marca.svg               ícone da aplicação
     └── js/
         ├── api.js                  fetch, tratamento de erros e utilitários de tela (ui)
-        ├── app.js                  troca de abas
+        ├── app.js                  troca de abas (cada aba tem endereço #nome) e modal
         ├── charts.js               gráficos SVG: barras, barras agrupadas, linha, histograma, pizza, radar, dispersão
-        ├── dashboard.js            aba Dashboard: filtros, indicadores e os 8 gráficos
-        ├── consultas.js            aba Consultas: consultas e views, com parâmetros, indicadores, gráficos e filtros (VISUAL)
-        ├── rotinas.js              aba Rotinas do banco
+        ├── dashboard.js            aba Painel: abertura com a caderneta, filtros, indicadores e os 8 gráficos
+        ├── consultas.js            aba Análises: consultas e views, com parâmetros, indicadores, gráficos e filtros (VISUAL)
+        ├── rotinas.js              aba Operações (funções, procedimentos e triggers)
         └── pacientes.js, estoque.js, lotes.js, profissionais.js   os 4 CRUDs, uma aba cada
 ```
 
@@ -185,7 +187,7 @@ Se o serviço não subir: `Copy-Item "...\my.ini.bak" "...\my.ini" -Force` e `St
 
 **Verificar:** a saída termina com `GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON bd_vacinas_ubs.* TO ubs_vacinas_app@localhost`.
 
-> `EXECUTE` é necessário para a aba **Rotinas do banco** chamar as funções e os procedimentos.
+> `EXECUTE` é necessário para a aba **Operações** chamar as funções e os procedimentos.
 > Se o seu `00_usuario_app.sql` é anterior a isso, acrescente `EXECUTE` na linha do `GRANT` e rode-o de novo.
 
 > O nome do usuário diferencia maiúsculas: sempre `ubs_vacinas_app`.

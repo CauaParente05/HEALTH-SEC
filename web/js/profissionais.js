@@ -16,49 +16,54 @@ const profissionais = {
     ]);
 
     aba.innerHTML = `
-      <h2>Profissionais</h2>
-      <p class="vazio">Especialização disjunta em tabela única: só o campo do cargo escolhido é gravado
-        (CHECK <code>ck_prof_subtipo</code>). Supervisionar a si mesmo é bloqueado pelo trigger
-        <code>trg_profissional_bu</code>; quem já aplicou dose não pode ser excluído (FK).</p>
+      ${ui.cabecalho({
+        num: '04', sobre: 'Cadastro', titulo: 'Profissionais',
+        lede: 'A equipe que aplica as doses. Cada cargo guarda só a informação que lhe cabe, ninguém pode supervisionar a si mesmo e quem já aplicou dose não pode ser excluído.',
+      })}
 
-      <form id="form-profissional">
-        <input name="nome" placeholder="Nome" maxlength="100" required>
-        <select name="cargo" required>
-          <option value="">Cargo</option>
-          ${Object.entries(this.CARGOS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
-        </select>
-        <input name="registro_conselho" placeholder="COREN / CRM" maxlength="20" required>
-        <select name="cnes" required>
-          <option value="">UBS de lotação</option>
-          ${ui.opcoes(ubs, 'cnes', 'nome')}
-        </select>
-        <select name="id_supervisor">
-          <option value="">Sem supervisor</option>
-          ${ui.opcoes(todos, 'id_profissional', 'nome')}
-        </select>
-        <select name="coordena_sala_vacina" data-cargo="ENFERMEIRO" hidden>
-          <option value="">Coordena a sala de vacina?</option>
-          <option value="1">Coordena a sala</option>
-          <option value="0">Não coordena</option>
-        </select>
-        <input name="especialidade" placeholder="Especialidade" maxlength="60" data-cargo="MEDICO" hidden>
-        <label data-cargo="TECNICO_ENFERMAGEM" hidden>Última capacitação
-          <input name="data_ultima_capacitacao" type="date">
-        </label>
-        <button type="submit" id="salvar-profissional">Cadastrar</button>
-        <button type="button" id="cancelar-profissional" class="secundario" hidden>Cancelar</button>
-      </form>
+      <section class="painel">
+        <header class="painel-topo"><h3>Novo profissional</h3><p>Os campos do cargo aparecem quando você escolhe o cargo.</p></header>
+        <form id="form-profissional" class="form-grade">
+          ${ui.campo('Nome', '<input name="nome" maxlength="100" autocomplete="off" required>', 'largo')}
+          ${ui.campo('Cargo', `<select name="cargo" required>
+              <option value="">Selecione</option>
+              ${Object.entries(this.CARGOS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
+            </select>`)}
+          ${ui.campo('Registro no conselho', '<input name="registro_conselho" placeholder="COREN ou CRM" maxlength="20" required>')}
+          ${ui.campo('UBS de lotação', `<select name="cnes" required>
+              <option value="">Selecione</option>
+              ${ui.opcoes(ubs, 'cnes', 'nome')}
+            </select>`)}
+          ${ui.campo('Supervisor', `<select name="id_supervisor">
+              <option value="">Sem supervisor</option>
+              ${ui.opcoes(todos, 'id_profissional', 'nome')}
+            </select>`)}
+          ${ui.campo('Coordena a sala de vacina?', `<select name="coordena_sala_vacina">
+              <option value="">Selecione</option>
+              <option value="1">Sim, coordena</option>
+              <option value="0">Não coordena</option>
+            </select>`, '', 'data-cargo="ENFERMEIRO" hidden')}
+          ${ui.campo('Especialidade', '<input name="especialidade" maxlength="60">', '', 'data-cargo="MEDICO" hidden')}
+          ${ui.campo('Última capacitação', '<input name="data_ultima_capacitacao" type="date">', '', 'data-cargo="TECNICO_ENFERMAGEM" hidden')}
+          <div class="form-acoes">
+            <button type="button" id="cancelar-profissional" class="secundario" hidden>Cancelar</button>
+            <button type="submit" id="salvar-profissional">Cadastrar</button>
+          </div>
+        </form>
+      </section>
 
-      <form id="filtro-profissionais">
-        <label>UBS
-          <select name="cnes">
-            <option value="">Todas</option>
-            ${ui.opcoes(ubs, 'cnes', 'nome')}
-          </select>
-        </label>
-      </form>
-
-      <div id="lista-profissionais"></div>`;
+      <section class="painel">
+        <header class="painel-topo">
+          <h3>Equipe</h3>
+          <form id="filtro-profissionais" class="filtro-simples">
+            ${ui.campo('UBS', `<select name="cnes">
+                <option value="">Todas</option>
+                ${ui.opcoes(ubs, 'cnes', 'nome')}
+              </select>`)}
+          </form>
+        </header>
+        <div id="lista-profissionais"></div>
+      </section>`;
 
     const form = document.getElementById('form-profissional');
     form.addEventListener('submit', e => this.salvar(e));
@@ -85,36 +90,36 @@ const profissionais = {
     const alvo = document.getElementById('lista-profissionais');
 
     if (!linhas.length) {
-      alvo.innerHTML = '<p class="vazio">Nenhum profissional encontrado.</p>';
+      alvo.innerHTML = '<p class="vazio aviso">Nenhum profissional encontrado.</p>';
       return;
     }
 
     const detalhe = p => p.cargo === 'ENFERMEIRO'
       ? (p.coordena_sala_vacina == null ? '' : Number(p.coordena_sala_vacina) ? 'Coordena a sala de vacina' : 'Não coordena')
       : p.cargo === 'MEDICO' ? (p.especialidade ?? '')
-      : p.data_ultima_capacitacao ? 'Capacitação: ' + p.data_ultima_capacitacao : '';
+      : p.data_ultima_capacitacao ? 'Capacitação em ' + ui.data(p.data_ultima_capacitacao) : '';
 
-    alvo.innerHTML = `<table>
+    alvo.innerHTML = `<div class="tabela-env"><table>
       <thead><tr>
-        <th>Nome</th><th>Cargo</th><th>Registro</th><th>UBS</th><th>Supervisor</th>
-        <th>Detalhe do cargo</th><th>Doses aplicadas</th><th>Ações</th>
+        <th>Profissional</th><th>Cargo</th><th>Registro</th><th>UBS</th><th>Supervisor</th>
+        <th>Detalhe do cargo</th><th class="num">Doses aplicadas</th><th class="acoes">Ações</th>
       </tr></thead>
       <tbody>${linhas.map(p => `<tr>
-        <td>${ui.esc(p.nome)}</td>
-        <td>${ui.esc(this.CARGOS[p.cargo] ?? p.cargo)}</td>
-        <td>${ui.esc(p.registro_conselho)}</td>
-        <td>${ui.esc(p.ubs)}</td>
-        <td>${ui.esc(p.supervisor ?? '—')}</td>
-        <td>${ui.esc(detalhe(p))}</td>
-        <td>${ui.esc(p.doses_aplicadas)}</td>
-        <td>
+        <td>${ui.pessoa(p.nome)}</td>
+        <td><span class="etiqueta">${ui.esc(this.CARGOS[p.cargo] ?? p.cargo)}</span></td>
+        <td class="mono">${ui.esc(p.registro_conselho)}</td>
+        <td class="nowrap">${ui.esc(p.ubs)}</td>
+        <td>${p.supervisor ? ui.esc(p.supervisor) : '<span class="vazio">—</span>'}</td>
+        <td>${ui.esc(ui.data(detalhe(p)))}</td>
+        <td class="num">${ui.esc(charts.num(p.doses_aplicadas))}</td>
+        <td class="acoes">
           <div class="botoes-acao">
-            <button class="secundario" data-editar="${ui.esc(p.id_profissional)}">Alterar</button>
-            <button class="perigo" data-excluir="${ui.esc(p.id_profissional)}">Excluir</button>
+            <button class="secundario pequeno" data-editar="${ui.esc(p.id_profissional)}">Alterar</button>
+            <button class="perigo pequeno" data-excluir="${ui.esc(p.id_profissional)}">Excluir</button>
           </div>
         </td>
       </tr>`).join('')}</tbody>
-    </table>`;
+    </table></div>`;
 
     alvo.querySelectorAll('[data-editar]').forEach(b => b.addEventListener('click', () => this.editar(b.dataset.editar)));
     alvo.querySelectorAll('[data-excluir]').forEach(b => b.addEventListener('click', () => this.excluir(b.dataset.excluir)));
@@ -145,11 +150,11 @@ const profissionais = {
     this.mostrarSubtipo();
     document.getElementById('salvar-profissional').textContent = 'Salvar';
     document.getElementById('cancelar-profissional').hidden = false;
-    modal.abrir('form-profissional', 'Editar Profissional');
+    modal.abrir('form-profissional', 'Editar profissional');
   },
 
   async excluir(id) {
-    if (!(await modal.confirmar('Deseja excluir este profissional?'))) return;
+    if (!(await modal.confirmar('Excluir este profissional? Essa ação não pode ser desfeita.'))) return;
     const resposta = await api.delete('/api/profissionais/' + id);
     ui.toast(resposta.mensagem);
     await this.carregar();

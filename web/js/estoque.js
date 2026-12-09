@@ -13,46 +13,57 @@ const estoque = {
     this.lotes = lotes;
 
     aba.innerHTML = `
-      <h2>Estoque</h2>
+      ${ui.cabecalho({
+        num: '06', sobre: 'Logística', titulo: 'Estoque',
+        lede: 'Quantas doses de cada lote estão disponíveis em cada UBS. Registre entradas e ajuste contagens.',
+      })}
 
-      <form id="form-entrada-estoque">
-        <select name="cnes" required>
-          <option value="">UBS</option>
-          ${ui.opcoes(ubs, 'cnes', 'nome')}
-        </select>
-        <select name="id_lote" required>
-          <option value="">Lote</option>
-          ${lotes.map(l => `<option value="${ui.esc(l.id_lote)}">${ui.esc(l.fabricante)} · ${ui.esc(l.numero_lote)}</option>`).join('')}
-        </select>
-        <input name="quantidade" type="number" min="1" placeholder="Quantidade" required>
-        <button type="submit">Registrar entrada</button>
-      </form>
-
-      <form id="filtro-estoque">
-        <label>UBS
-          <select name="cnes">
-            <option value="">Todas</option>
-            ${ui.opcoes(ubs, 'cnes', 'nome')}
-          </select>
-        </label>
-      </form>
+      <section class="painel">
+        <header class="painel-topo"><h3>Registrar entrada</h3><p>Soma a quantidade ao estoque do lote na UBS.</p></header>
+        <form id="form-entrada-estoque" class="form-linha">
+          ${ui.campo('UBS', `<select name="cnes" required>
+              <option value="">Selecione</option>
+              ${ui.opcoes(ubs, 'cnes', 'nome')}
+            </select>`)}
+          ${ui.campo('Lote', `<select name="id_lote" required>
+              <option value="">Selecione</option>
+              ${lotes.map(l => `<option value="${ui.esc(l.id_lote)}">${ui.esc(l.vacina)} · ${ui.esc(l.numero_lote)} · ${ui.esc(l.fabricante)}</option>`).join('')}
+            </select>`, 'largo')}
+          ${ui.campo('Quantidade', '<input name="quantidade" type="number" min="1" inputmode="numeric" required>', 'estreito')}
+          <button type="submit">Registrar entrada</button>
+        </form>
+      </section>
 
       <div hidden>
-        <form id="form-ajuste-estoque">
+        <form id="form-ajuste-estoque" class="form-grade">
           <input type="hidden" name="cnes">
           <input type="hidden" name="id_lote">
-          <label>Nova quantidade disponível:
-            <input name="quantidade" type="number" min="0" required>
-          </label>
-          <button type="submit">Salvar</button>
-          <button type="button" id="cancelar-ajuste" class="secundario">Cancelar</button>
+          ${ui.campo('Nova quantidade disponível', '<input name="quantidade" type="number" min="0" inputmode="numeric" required>', 'inteiro')}
+          <div class="form-acoes">
+            <button type="button" id="cancelar-ajuste" class="secundario">Cancelar</button>
+            <button type="submit">Salvar</button>
+          </div>
         </form>
       </div>
 
-      <div id="lista-estoque"></div>`;
+      <section class="painel">
+        <header class="painel-topo">
+          <h3>Estoque por UBS</h3>
+          <form id="filtro-estoque" class="filtro-simples">
+            ${ui.campo('UBS', `<select name="cnes">
+                <option value="">Todas</option>
+                ${ui.opcoes(ubs, 'cnes', 'nome')}
+              </select>`)}
+          </form>
+        </header>
+        <div id="resumo-estoque" class="kpis-mini"></div>
+        <div id="lista-estoque"></div>
+      </section>`;
 
     document.getElementById('form-entrada-estoque').addEventListener('submit', e => this.entrada(e));
-    document.querySelector('#filtro-estoque [name="cnes"]').addEventListener('change', e => {
+    const filtro = document.querySelector('#filtro-estoque [name="cnes"]');
+    filtro.value = this.filtroCnes; // mantém a UBS escolhida ao voltar para a aba
+    filtro.addEventListener('change', e => {
       this.filtroCnes = e.target.value;
       this.listar();
     });
@@ -66,32 +77,39 @@ const estoque = {
     const linhas = await api.get('/api/estoque', { cnes: this.filtroCnes || null });
     const alvo = document.getElementById('lista-estoque');
 
+    const hoje = dashboard.iso(new Date());
+    const total = linhas.reduce((t, e) => t + Number(e.quantidade_disponivel), 0);
+    const vencidas = linhas.filter(e => e.data_validade < hoje).reduce((t, e) => t + Number(e.quantidade_disponivel), 0);
+    document.getElementById('resumo-estoque').innerHTML = linhas.length ? `
+      <div class="kpi"><span class="kpi-rotulo">Doses disponíveis</span><b class="kpi-valor">${charts.num(total)}</b></div>
+      <div class="kpi"><span class="kpi-rotulo">Lotes nesta seleção</span><b class="kpi-valor">${charts.num(new Set(linhas.map(e => e.id_lote)).size)}</b></div>
+      <div class="kpi critico"><span class="kpi-rotulo">Doses em lotes vencidos</span><b class="kpi-valor">${charts.num(vencidas)}</b></div>` : '';
+
     if (!linhas.length) {
-      alvo.innerHTML = '<p class="vazio">Nenhum estoque encontrado.</p>';
+      alvo.innerHTML = '<p class="vazio aviso">Nenhum estoque encontrado.</p>';
       return;
     }
 
-    alvo.innerHTML = `<table>
+    alvo.innerHTML = `<div class="tabela-env"><table>
       <thead><tr>
-        <th>UBS</th><th>Lote</th><th>Fabricante</th><th>Vacina</th><th>Validade</th>
-        <th>Quantidade</th><th>Atualização</th><th>Ações</th>
+        <th>UBS</th><th>Vacina</th><th>Lote · fabricante</th><th>Validade</th>
+        <th class="num">Disponível</th><th>Atualizado em</th><th class="acoes">Ações</th>
       </tr></thead>
       <tbody>${linhas.map(e => `<tr>
-        <td>${ui.esc(e.ubs)}</td>
-        <td>${ui.esc(e.numero_lote)}</td>
-        <td>${ui.esc(e.fabricante)}</td>
-        <td>${ui.esc(e.vacina)}</td>
-        <td>${ui.esc(e.data_validade)}</td>
-        <td>${ui.esc(e.quantidade_disponivel)}</td>
-        <td>${ui.esc(e.data_atualizacao)}</td>
-        <td>
+        <td class="nowrap">${ui.esc(e.ubs)}</td>
+        <td><b>${ui.esc(e.vacina)}</b></td>
+        <td class="lote"><span class="mono">${ui.esc(e.numero_lote)}</span><small>${ui.esc(e.fabricante)}</small></td>
+        <td>${e.data_validade < hoje ? `<span class="data-vencida" title="Lote vencido">${ui.esc(ui.data(e.data_validade))}</span>` : ui.esc(ui.data(e.data_validade))}</td>
+        <td class="num">${ui.esc(charts.num(e.quantidade_disponivel))}</td>
+        <td>${ui.esc(ui.data(e.data_atualizacao))}</td>
+        <td class="acoes">
           <div class="botoes-acao">
-            <button class="secundario" data-ajustar="${ui.esc(e.id_lote)}" data-cnes="${ui.esc(e.cnes)}" data-qtd="${ui.esc(e.quantidade_disponivel)}">Ajustar</button>
-            <button class="perigo" data-remover="${ui.esc(e.id_lote)}" data-cnes="${ui.esc(e.cnes)}">Remover</button>
+            <button class="secundario pequeno" data-ajustar="${ui.esc(e.id_lote)}" data-cnes="${ui.esc(e.cnes)}" data-qtd="${ui.esc(e.quantidade_disponivel)}">Ajustar</button>
+            <button class="perigo pequeno" data-remover="${ui.esc(e.id_lote)}" data-cnes="${ui.esc(e.cnes)}">Remover</button>
           </div>
         </td>
       </tr>`).join('')}</tbody>
-    </table>`;
+    </table></div>`;
 
     alvo.querySelectorAll('[data-ajustar]').forEach(b => b.addEventListener('click', () => this.ajustar(b)));
     alvo.querySelectorAll('[data-remover]').forEach(b => b.addEventListener('click', () => this.remover(b)));
@@ -133,7 +151,7 @@ const estoque = {
   },
 
   async remover(botao) {
-    if (!(await modal.confirmar('Deseja remover este lote do estoque da UBS?'))) return;
+    if (!(await modal.confirmar('Remover este lote do estoque da UBS? Essa ação não pode ser desfeita.'))) return;
     const resposta = await api.delete(`/api/estoque/${botao.dataset.cnes}/${botao.dataset.remover}`);
     ui.toast(resposta.mensagem);
     await this.listar();

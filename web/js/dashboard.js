@@ -6,34 +6,36 @@ const dashboard = {
 
   async carregar() {
     if (!dashboard.montado) {
-      const [ubs, vacinas] = await Promise.all([api.get('/api/dashboard/ubs'), api.get('/api/vacinas')]);
+      const [ubs, vacinas, geral, historico] = await Promise.all([
+        api.get('/api/dashboard/ubs'), api.get('/api/vacinas'),
+        api.get('/api/dashboard/indicadores'), api.get('/api/dashboard/estatistica/doses-por-mes'),
+      ]);
       document.getElementById('aba-dashboard').innerHTML = `
-        <div class="filtro-topo">
-          <h2>Dashboard</h2>
-        </div>
-        <form id="dash-filtros" class="dash-filtros">
-          <label>UBS
-            <select name="cnes"><option value="">Todas as UBS</option>${ui.opcoes(ubs, 'cnes', 'nome')}</select>
-          </label>
-          <label>Período
-            <select name="periodo">${dashboard.PERIODOS.map(([v, t]) => `<option value="${v}" ${v === '24' ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          </label>
-          <label class="dash-datas" hidden>de <input type="date" name="de"></label>
-          <label class="dash-datas" hidden>até <input type="date" name="ate"></label>
-          <label>Vacina
-            <select name="codigo_vacina"><option value="">Todas</option>${ui.opcoes(vacinas, 'codigo_vacina', 'nome')}</select>
-          </label>
-          <label>Sexo
-            <select name="sexo"><option value="">Ambos</option><option value="F">Feminino</option><option value="M">Masculino</option></select>
-          </label>
+        ${dashboard.hero(ubs, geral, historico)}
+
+        <header class="secao-topo">
+          <p class="sobretitulo"><span>A</span>Indicadores</p>
+          <h2>Como está a rede agora</h2>
+        </header>
+        <form id="dash-filtros" class="barra-filtros">
+          ${ui.campo('UBS', `<select name="cnes"><option value="">Todas as UBS</option>${ui.opcoes(ubs, 'cnes', 'nome')}</select>`)}
+          ${ui.campo('Período', `<select name="periodo">${dashboard.PERIODOS.map(([v, t]) => `<option value="${v}" ${v === '24' ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+          ${ui.campo('De', '<input type="date" name="de">', 'dash-datas', 'hidden')}
+          ${ui.campo('Até', '<input type="date" name="ate">', 'dash-datas', 'hidden')}
+          ${ui.campo('Vacina', `<select name="codigo_vacina"><option value="">Todas</option>${ui.opcoes(vacinas, 'codigo_vacina', 'nome')}</select>`)}
+          ${ui.campo('Sexo', '<select name="sexo"><option value="">Ambos</option><option value="F">Feminino</option><option value="M">Masculino</option></select>')}
           <button type="reset" class="secundario">Limpar filtros</button>
         </form>
-        <p class="vazio" id="dash-resumo-filtro"></p>
-        <div class="cards dash-kpis" id="dash-kpis"></div>
+        <p class="resumo-filtro" id="dash-resumo-filtro"></p>
+        <div class="dash-kpis" id="dash-kpis"></div>
+
         <section class="secao">
-          <h2>Estatística</h2>
-          <p class="vazio">Tudo calculado no banco a partir dos registros atuais. A UBS é a de referência do paciente
-            (exceto no estoque e na correlação, onde é a UBS do estoque/da aplicação). Cada gráfico informa a quais filtros responde.</p>
+          <header class="secao-topo">
+            <p class="sobretitulo"><span>B</span>Estatística</p>
+            <h2>O que os dados dizem</h2>
+            <p class="lede">Calculado a partir dos registros atuais. A UBS considerada é a de referência do paciente,
+              exceto no estoque e na correlação, onde vale a UBS do estoque ou da aplicação. Cada gráfico indica a quais filtros responde.</p>
+          </header>
           <div class="graficos" id="dash-estatistica"></div>
         </section>`;
 
@@ -55,8 +57,82 @@ const dashboard = {
         dashboard.atualizar().catch(console.error);
       }));
       dashboard.montado = true;
+      dashboard.animarHero(geral);
     }
     await dashboard.atualizar();
+  },
+
+  /* ---------- abertura: números da rede e a caderneta (todo o histórico, sem filtros) ---------- */
+
+  hero(ubs, k, historico) {
+    const emDia = k.pct_em_dia === null || k.pct_em_dia === undefined ? null : Math.round(Number(k.pct_em_dia));
+    return `
+      <section class="hero" aria-labelledby="hero-titulo">
+        <div class="hero-texto">
+          <p class="sobretitulo"><span>01</span>Painel da rede</p>
+          <h1 class="hero-titulo" id="hero-titulo">
+            <span class="linha"><span style="--i:0">Cada dose,</span></span>
+            <span class="linha"><span style="--i:1"><em>registrada.</em></span></span>
+          </h1>
+          <p class="lede hero-lede">Aplicação, estoque e cobertura vacinal de <b>${ubs.length} unidades básicas de saúde</b>,
+            acompanhados em tempo real, do lote que chega ao braço do paciente.</p>
+          <dl class="hero-numeros">
+            <div><dt>Doses aplicadas</dt><dd id="hero-doses">${charts.num(k.doses_aplicadas ?? 0)}</dd></div>
+            <div><dt>Pacientes acompanhados</dt><dd id="hero-pacientes">${charts.num(k.pacientes ?? 0)}</dd></div>
+            <div><dt>Doses em estoque válido</dt><dd id="hero-estoque">${charts.num(k.estoque_valido ?? 0)}</dd></div>
+          </dl>
+        </div>
+        ${dashboard.caderneta(historico, emDia)}
+      </section>`;
+  },
+
+  // Caderneta: um ano por linha, um mês por coluna; a tinta é mais forte nos meses com mais doses.
+  caderneta(r, emDia) {
+    if (!r.primeiro) return '';
+    const doses = Object.fromEntries(r.meses.map(m => [m.mes, Number(m.doses)]));
+    const max = Math.max(1, ...Object.values(doses));
+    const [a0] = r.primeiro.split('-').map(Number), [a1] = r.ultimo.split('-').map(Number);
+    // raiz quadrada: um mês muito acima dos outros não apaga o resto da caderneta
+    const nivel = v => v <= 0 ? 0 : Math.min(4, Math.ceil(4 * Math.sqrt(v / max)));
+    let linhas = '';
+    for (let ano = a0; ano <= a1; ano++) {
+      let celulas = '';
+      for (let m = 1; m <= 12; m++) {
+        const k = `${ano}-${String(m).padStart(2, '0')}`;
+        const fora = k < r.primeiro || k > r.ultimo;
+        const v = doses[k] ?? 0;
+        const tip = `${dashboard.MESES[m - 1]}/${ano}: ${charts.num(v)} dose${v === 1 ? '' : 's'}`;
+        celulas += fora
+          ? `<span class="celula fora" style="--r:${ano - a0};--c:${m}"></span>`
+          : `<span class="celula n${nivel(v)}" style="--r:${ano - a0};--c:${m}" data-tip="${ui.esc(tip)}"></span>`;
+      }
+      linhas += `<span class="ano">${ano}</span>${celulas}`;
+    }
+    const total = Object.values(doses).reduce((s, v) => s + v, 0);
+    return `
+      <figure class="caderneta" aria-label="Doses aplicadas por mês, de ${a0} a ${a1}: ${charts.num(total)} no total">
+        <div class="caderneta-topo">
+          <div>
+            <p class="caderneta-rotulo">Caderneta da rede</p>
+            <p class="caderneta-sub">Doses aplicadas por mês · ${a0}–${a1}</p>
+          </div>
+          ${emDia === null ? '' : `<div class="carimbo" aria-label="${emDia}% das doses devidas estão em dia">
+            <span class="carimbo-valor">${emDia}%</span><span class="carimbo-texto">em dia</span></div>`}
+        </div>
+        <div class="caderneta-grade" aria-hidden="true">
+          <span></span>${dashboard.MESES.map(m => `<span class="mes">${m[0].toUpperCase()}</span>`).join('')}
+          ${linhas}
+        </div>
+        <div class="caderneta-legenda" aria-hidden="true">
+          <span>menos</span><i class="celula n0"></i><i class="celula n1"></i><i class="celula n2"></i><i class="celula n3"></i><i class="celula n4"></i><span>mais</span>
+        </div>
+      </figure>`;
+  },
+
+  animarHero(k) {
+    ui.contar(document.getElementById('hero-doses'), k.doses_aplicadas);
+    ui.contar(document.getElementById('hero-pacientes'), k.pacientes, { dur: 1200 });
+    ui.contar(document.getElementById('hero-estoque'), k.estoque_valido, { dur: 1600 });
   },
 
   // Data local em AAAA-MM-DD (toISOString usaria UTC e viraria o dia à noite).
@@ -95,7 +171,7 @@ const dashboard = {
     if (pedido !== dashboard.pedido) return; // filtros mudaram enquanto carregava
 
     dashboard.descreverFiltro(f);
-    dashboard.indicadores(kpis, f);
+    dashboard.indicadores(kpis, f, meses);
     document.getElementById('dash-estatistica').innerHTML = [
       dashboard.graficoMeses(meses),
       dashboard.graficoSituacao(situacao),
@@ -124,7 +200,7 @@ const dashboard = {
 
   /* ---------- indicadores ---------- */
 
-  indicadores(k, f) {
+  indicadores(k, f, serie) {
     const n = v => v === null || v === undefined ? '—' : charts.num(v);
     const estoqueTotal = Number(k.estoque_valido) + Number(k.estoque_vencido);
     let delta = '';
@@ -133,31 +209,50 @@ const dashboard = {
         ? '<small class="delta">sem doses no período anterior</small>'
         : `<small class="delta ${k.variacao_pct >= 0 ? 'sobe' : 'desce'}">${k.variacao_pct >= 0 ? '▲' : '▼'} ${charts.num(Math.abs(k.variacao_pct))}% vs. período anterior (${n(k.doses_periodo_anterior)})</small>`;
     }
+    const pctVencido = estoqueTotal ? 100 * k.estoque_vencido / estoqueTotal : 0;
     const cards = [
-      ['Pacientes cadastrados', n(k.pacientes), 'filtros: UBS e sexo'],
-      ['Doses aplicadas no período', n(k.doses_aplicadas), delta || 'todo o histórico'],
+      ['Doses aplicadas no período', n(k.doses_aplicadas), delta || 'todo o histórico', 'lead'],
+      ['Doses em dia', k.pct_em_dia === null ? '—' : n(k.pct_em_dia) + '%', 'aplicadas ÷ (aplicadas + já devidas)', 'bom', k.pct_em_dia],
+      ['Doses atrasadas', n(k.doses_atrasadas), `de ${n(k.doses_registradas)} doses registradas`, 'critico'],
+      ['Pacientes cadastrados', n(k.pacientes), 'responde a UBS e sexo'],
       ['Média mensal de doses', n(k.media_mensal), `em ${n(k.meses_no_periodo)} mês(es)`],
-      ['Doses em dia', k.pct_em_dia === null ? '—' : n(k.pct_em_dia) + '%', 'aplicadas ÷ (aplicadas + já devidas)'],
-      ['Doses atrasadas', n(k.doses_atrasadas), `de ${n(k.doses_registradas)} registradas (fn_situacao_dose)`],
       ['Estoque válido', n(k.estoque_valido), 'doses em lotes dentro da validade'],
-      ['Estoque vencido', n(k.estoque_vencido), estoqueTotal ? `${charts.num((100 * k.estoque_vencido / estoqueTotal).toFixed(1))}% do estoque` : 'sem estoque'],
-      ['Vacina mais aplicada', k.vacina_mais_aplicada ?? '—', 'moda das doses do período'],
+      ['Estoque vencido', n(k.estoque_vencido), estoqueTotal ? `${charts.num(pctVencido.toFixed(1))}% do estoque` : 'sem estoque', 'critico', estoqueTotal ? pctVencido : null],
+      ['Vacina mais aplicada', k.vacina_mais_aplicada ?? '—', 'a mais frequente no período', 'largo'],
     ];
-    document.getElementById('dash-kpis').innerHTML = cards.map(([rotulo, valor, nota]) => `
-      <div class="card"><span>${ui.esc(rotulo)}</span><b class="${String(valor).length > 12 ? 'texto' : ''}">${ui.esc(valor)}</b>
-        ${nota.startsWith('<small') ? nota : `<small>${ui.esc(nota)}</small>`}</div>`).join('');
+    document.getElementById('dash-kpis').innerHTML = cards.map(([rotulo, valor, nota, tom = '', medidor = null]) => `
+      <article class="kpi ${tom}">
+        <span class="kpi-rotulo">${ui.esc(rotulo)}</span>
+        <b class="kpi-valor${String(valor).length > 12 ? ' texto' : ''}">${ui.esc(valor)}</b>
+        ${medidor === null ? '' : `<span class="medidor" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, medidor))}%"></i></span>`}
+        ${nota.startsWith('<small') ? nota : `<small>${ui.esc(nota)}</small>`}
+        ${tom === 'lead' ? dashboard.sparkline(serie) : ''}
+      </article>`).join('');
+  },
+
+  // Linha mínima das doses por mês do período, no cartão principal.
+  sparkline(r) {
+    const { valores } = dashboard.serieMeses(r);
+    if (valores.length < 2) return '';
+    const W = 320, H = 64, max = Math.max(1, ...valores);
+    const pts = valores.map((v, i) => [(i / (valores.length - 1)) * W, H - 4 - (v / max) * (H - 8)]);
+    const linha = pts.map(p => p.map(c => c.toFixed(1)).join(',')).join(' ');
+    return `<svg class="sparkline" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points="0,${H} ${linha} ${W},${H}"/><polyline pathLength="1" points="${linha}"/></svg>`;
   },
 
   /* ---------- moldura comum ---------- */
 
-  figura({ titulo, pergunta, filtros, variaveis, grafico, legenda = '', linhas, extra = '' }) {
-    return `<figure>
+  figura({ titulo, pergunta, filtros, variaveis, grafico, legenda = '', linhas, extra = '', classe = '' }) {
+    return `<figure class="${classe}">
       <figcaption>${ui.esc(titulo)}</figcaption>
       <p class="pergunta">${ui.esc(pergunta)}</p>
-      ${linhas.length ? grafico + legenda + extra : '<p class="vazio">Sem dados para os filtros escolhidos.</p>'}
+      <div class="figura-grafico">${linhas.length ? grafico + legenda + extra : '<p class="vazio">Sem dados para os filtros escolhidos.</p>'}</div>
       <p class="variaveis">${ui.esc(variaveis)}</p>
-      <p class="variaveis filtros-graf">Responde a: ${ui.esc(filtros)}</p>
-      <details><summary>Ver dados</summary>${ui.tabela(linhas)}</details>
+      <div class="figura-rodape">
+        <p class="filtros-graf">Responde a: ${ui.esc(filtros)}</p>
+        <details><summary>Ver dados</summary>${ui.tabela(linhas)}</details>
+      </div>
     </figure>`;
   },
 
@@ -172,14 +267,15 @@ const dashboard = {
     ];
     return `<dl class="medidas">${itens.map(([k, v]) => `<div><dt>${k}</dt><dd>${v === null || v === undefined ? '—'
       : typeof v === 'number' ? charts.num(v) : ui.esc(v)}</dd></div>`).join('')}</dl>
-      <p class="variaveis">Unidade: ${ui.esc(unidade)}. Variância e desvio padrão amostrais (VAR_SAMP, STDDEV_SAMP).</p>`;
+      <p class="variaveis">Unidade: ${ui.esc(unidade)}. Variância e desvio padrão amostrais.</p>`;
   },
 
   /* ---------- 1. tendência temporal ---------- */
 
   MESES: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
 
-  graficoMeses(r) {
+  // Todos os meses entre o primeiro e o último (meses sem dose entram com zero).
+  serieMeses(r) {
     const todos = [];
     if (r.primeiro && r.ultimo) {
       let [ano, mes] = r.primeiro.split('-').map(Number);
@@ -189,7 +285,11 @@ const dashboard = {
       }
     }
     const doses = Object.fromEntries(r.meses.map(m => [m.mes, Number(m.doses)]));
-    const valores = todos.map(k => doses[k] ?? 0);
+    return { todos, valores: todos.map(k => doses[k] ?? 0) };
+  },
+
+  graficoMeses(r) {
+    const { todos, valores } = dashboard.serieMeses(r);
     const rotulo = k => `${dashboard.MESES[Number(k.slice(5)) - 1]}/${k.slice(2, 4)}`;
 
     // Reta de mínimos quadrados sobre a série mensal (x = índice do mês).
@@ -204,7 +304,8 @@ const dashboard = {
       pergunta: 'O número de doses aplicadas está subindo, caindo ou estável?',
       filtros: 'período · UBS · vacina · sexo',
       variaveis: `Doses por mês (quantitativa discreta) no tempo. Média ${charts.num(my.toFixed(1))}/mês; tendência linear ${direcao} (${b >= 0 ? '+' : ''}${charts.num(b.toFixed(2))} dose a cada mês).`,
-      grafico: charts.linha({ rotulos: todos.map(rotulo), valores, rotulo: 'Doses aplicadas por mês', cadaN: Math.max(1, Math.ceil(n / 8)), tendencia: n > 1 ? tendencia : null }),
+      classe: 'larga',
+      grafico: charts.largo(() => charts.linha({ rotulos: todos.map(rotulo), valores, rotulo: 'Doses aplicadas por mês', cadaN: Math.max(1, Math.ceil(n / 14)), tendencia: n > 1 ? tendencia : null })),
       legenda: charts.legenda([{ nome: 'Doses no mês', cor: 'var(--serie-1)' }, { nome: 'Tendência linear (mínimos quadrados)', classe: 'tendencia' }]),
       linhas: r.meses.length ? todos.map((k, i) => ({ Mês: rotulo(k), Doses: valores[i], Tendência: Number(tendencia[i].toFixed(1)) })) : [],
     });
@@ -214,7 +315,7 @@ const dashboard = {
 
   SITUACOES: {
     APLICADA:  { nome: 'Aplicada',  cor: 'var(--bom)' },
-    PENDENTE:  { nome: 'Pendente',  cor: 'var(--serie-1)' },
+    PENDENTE:  { nome: 'Pendente',  cor: 'var(--pendente)' },
     ATRASADA:  { nome: 'Atrasada',  cor: 'var(--critico)' },
     CANCELADA: { nome: 'Cancelada', cor: 'var(--neutro)' },
   },
@@ -229,7 +330,7 @@ const dashboard = {
       titulo: 'Situação das doses registradas',
       pergunta: 'Qual a proporção de doses aplicadas, pendentes, atrasadas e canceladas?',
       filtros: 'UBS · vacina · sexo (situação é a de hoje, sem período)',
-      variaveis: 'Situação da dose (qualitativa nominal) pela função fn_situacao_dose: frequência absoluta e relativa.',
+      variaveis: 'Situação da dose (qualitativa nominal): uma dose pendente com data prevista vencida conta como atrasada. Frequência absoluta e relativa.',
       grafico: charts.pizza({ itens, rotulo: 'Situação das doses registradas', centro: 'doses' }),
       linhas: linhas.map(l => ({ Situação: dashboard.SITUACOES[l.situacao]?.nome ?? l.situacao, Doses: l.doses, '%': l.percentual })),
     });
@@ -351,12 +452,13 @@ const dashboard = {
       filtros: 'período · vacina · sexo (todas as UBS aparecem; a escolhida no filtro fica destacada)',
       variaveis: rr === null
         ? 'Duas variáveis quantitativas por UBS. Sem variação suficiente para calcular a correlação.'
-        : `Coeficiente de Pearson r = ${charts.num(rr)} (correlação ${forca} ${sentido}; r² = ${charts.num((rr * rr).toFixed(3))}). Reta: doses = ${charts.num(Number(e.intercepto).toFixed(2))} + ${charts.num(Number(e.inclinacao).toFixed(3))} × pacientes. Calculado no SQL.`,
-      grafico: charts.dispersao({
+        : `Coeficiente de Pearson r = ${charts.num(rr)} (correlação ${forca} ${sentido}; r² = ${charts.num((rr * rr).toFixed(3))}). Reta: doses = ${charts.num(Number(e.intercepto).toFixed(2))} + ${charts.num(Number(e.inclinacao).toFixed(3))} × pacientes.`,
+      classe: 'larga',
+      grafico: charts.largo(() => charts.dispersao({
         pontos, rotulo: 'Pacientes cadastrados × doses aplicadas por UBS',
         rotuloX: 'Pacientes cadastrados na UBS', rotuloY: 'Doses aplicadas',
         reta: rr === null ? null : { a: Number(e.intercepto), b: Number(e.inclinacao) },
-      }),
+      })),
       legenda: charts.legenda([{ nome: 'UBS', cor: 'var(--serie-1)' }, { nome: 'Reta de regressão', classe: 'tendencia' }]
         .concat(cnes ? [{ nome: 'UBS escolhida no filtro', cor: 'var(--serie-2)' }] : [])),
       linhas: r.pontos.map(p => ({ UBS: p.nome, 'Pacientes (x)': p.x, 'Doses aplicadas (y)': p.y })),

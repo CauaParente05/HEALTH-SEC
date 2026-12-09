@@ -1,4 +1,4 @@
-// Aba Consultas: as 14 consultas (Etapa 03) e as views (Etapa 04).
+// Aba Análises: as 14 consultas (Etapa 03) e as views (Etapa 04), apresentadas como relatórios.
 // O resultado vem do banco; indicadores, gráficos e filtros da tela são calculados sobre as linhas recebidas.
 
 const agg = {
@@ -145,8 +145,8 @@ const VISUAL = {
 };
 
 const CORES_CATEGORIA = {
-  APLICADA: 'var(--bom)', PENDENTE: 'var(--serie-1)', ATRASADA: 'var(--critico)', CANCELADA: 'var(--neutro)',
-  VENCIDO: 'var(--critico)', 'VENCE EM 30 DIAS': '#d9a300', 'VENCE EM ATÉ 30 DIAS': '#d9a300', 'VÁLIDO': 'var(--bom)',
+  APLICADA: 'var(--bom)', PENDENTE: 'var(--pendente)', ATRASADA: 'var(--critico)', CANCELADA: 'var(--neutro)',
+  VENCIDO: 'var(--critico)', 'VENCE EM 30 DIAS': 'var(--alerta)', 'VENCE EM ATÉ 30 DIAS': 'var(--alerta)', 'VÁLIDO': 'var(--bom)',
   'SÓ ESTOQUE': 'var(--neutro)', 'SÓ APLICAÇÕES': 'var(--serie-2)', 'ESTOQUE E APLICAÇÕES': 'var(--serie-1)',
   F: 'var(--serie-1)', M: 'var(--serie-2)',
 };
@@ -166,42 +166,51 @@ const consultas = {
     const [lista, views] = await Promise.all([api.get('/api/consultas'), api.get('/api/views')]);
     consultas.itens = [
       ...lista.map(c => ({
-        chave: 'c' + c.id, rotulo: `${c.id} · ${c.titulo}${[2, 6, 8, 10].includes(Number(c.id)) ? ' ★' : ''}`,
-        titulo: c.titulo, pergunta: c.pergunta, recursos: c.recursos, sql: c.sql, url: '/api/consultas/' + c.id,
+        chave: 'c' + c.id, titulo: c.titulo, pergunta: c.pergunta, url: '/api/consultas/' + c.id,
         filtros: c.parametro ? [{ nome: c.parametro.nome, rotulo: c.parametro.rotulo,
           tipo: c.parametro.nome === 'cns' ? 'paciente' : 'lote', obrigatorio: true }] : [],
       })),
       ...views.map(v => ({
-        chave: 'v-' + v.id, rotulo: `${v.nome} · ${v.titulo}`, titulo: v.titulo, pergunta: v.pergunta,
-        recursos: `View ${v.nome} (Etapa 04), com filtros aplicados no WHERE`, sql: v.sql, url: '/api/views/' + v.id,
-        filtros: v.filtros,
+        chave: 'v-' + v.id, titulo: v.titulo, pergunta: v.pergunta, url: '/api/views/' + v.id, filtros: v.filtros,
       })),
     ];
+    consultas.itens.forEach((c, i) => c.num = String(i + 1).padStart(2, '0'));
 
     aba.innerHTML = `
-      <div class="filtro-topo">
-        <h2>Consultas e views</h2>
-        <label>Consulta
-          <select id="select-consulta">
-            <option value="">Selecione</option>
-            <optgroup label="Consultas (Etapa 03)">${consultas.opcoes('c')}</optgroup>
-            <optgroup label="Views (Etapa 04)">${consultas.opcoes('v-')}</optgroup>
-          </select>
-        </label>
-      </div>
-      <div id="consulta-detalhes" hidden>
-        <article class="rotina">
-          <h3 id="consulta-titulo"></h3>
-          <p class="pergunta" id="consulta-pergunta"></p>
-          <p class="variaveis" id="consulta-recursos"></p>
-          <details><summary>Ver SQL</summary><pre id="consulta-sql"></pre></details>
-          <form id="consulta-parametros"></form>
-        </article>
-        <div id="consulta-resultado"></div>
+      ${ui.cabecalho({
+        num: '02', sobre: 'Análises', titulo: 'Perguntas que a rede <em>responde</em>',
+        lede: `${consultas.itens.length} relatórios prontos sobre atrasos, cobertura, estoque e equipe. Escolha um para ver indicadores, gráficos e a lista completa, com busca e filtros.`,
+      })}
+      <div class="analises">
+        <div class="indice" role="list" aria-label="Análises disponíveis">
+          <p class="indice-grupo">Relatórios</p>
+          ${consultas.opcoes('c')}
+          <p class="indice-grupo">Visões consolidadas</p>
+          ${consultas.opcoes('v-')}
+        </div>
+        <div class="analise-corpo">
+          <div id="consulta-vazio" class="estado-vazio">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            <p><b>Escolha uma análise</b>Os resultados aparecem aqui, calculados na hora a partir dos registros atuais.</p>
+          </div>
+          <div id="consulta-detalhes" hidden>
+            <header class="analise-topo">
+              <p class="sobretitulo"><span id="consulta-num"></span>Análise</p>
+              <h3 id="consulta-titulo"></h3>
+              <p class="lede" id="consulta-pergunta"></p>
+              <form id="consulta-parametros"></form>
+            </header>
+            <div id="consulta-resultado"></div>
+          </div>
+        </div>
       </div>`;
     aba.dataset.montada = '1';
 
-    document.getElementById('select-consulta').addEventListener('change', e => consultas.selecionar(e.target.value).catch(console.error));
+    aba.querySelectorAll('[data-consulta]').forEach(b => b.addEventListener('click', () => {
+      consultas.selecionar(b.dataset.consulta).catch(console.error);
+      // no celular o índice fica acima do resultado: leva a pessoa até ele
+      if (matchMedia('(max-width: 1100px)').matches) document.getElementById('consulta-detalhes').scrollIntoView({ block: 'start' });
+    }));
     document.getElementById('consulta-parametros').addEventListener('submit', e => {
       e.preventDefault();
       consultas.executar().catch(console.error);
@@ -210,27 +219,36 @@ const consultas = {
 
   opcoes(prefixo) {
     return consultas.itens.filter(i => i.chave.startsWith(prefixo))
-      .map(i => `<option value="${ui.esc(i.chave)}">${ui.esc(i.rotulo)}</option>`).join('');
+      .map(i => `<button type="button" class="indice-item" role="listitem" data-consulta="${ui.esc(i.chave)}">
+        <span class="n">${i.num}</span><span class="t">${ui.esc(i.titulo)}</span></button>`).join('');
   },
 
   async selecionar(chave) {
     consultas.atual = consultas.itens.find(i => i.chave === chave) ?? null;
+    document.querySelectorAll('[data-consulta]').forEach(b => {
+      const sel = b.dataset.consulta === chave;
+      b.classList.toggle('selecionada', sel);
+      if (sel) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
     document.getElementById('consulta-detalhes').hidden = !consultas.atual;
+    document.getElementById('consulta-vazio').hidden = !!consultas.atual;
     document.getElementById('consulta-resultado').innerHTML = '';
     if (!consultas.atual) return;
 
     const c = consultas.atual;
+    document.getElementById('consulta-num').textContent = c.num;
     document.getElementById('consulta-titulo').textContent = c.titulo;
     document.getElementById('consulta-pergunta').textContent = c.pergunta;
-    document.getElementById('consulta-recursos').textContent = 'Recursos: ' + c.recursos;
-    document.getElementById('consulta-sql').textContent = c.sql;
 
     const campos = await Promise.all(c.filtros.map(f => consultas.campo(f)));
-    document.getElementById('consulta-parametros').innerHTML =
-      campos.join('') + `<button type="submit">Executar</button>`;
+    const form = document.getElementById('consulta-parametros');
+    form.className = c.filtros.length ? 'barra-filtros' : '';
+    form.innerHTML = campos.join('') + (c.filtros.length ? `<button type="submit">Ver resultado</button>` : '');
 
     // Sem parâmetro obrigatório, já executa ao escolher.
     if (!c.filtros.some(f => f.obrigatorio)) await consultas.executar();
+    else document.getElementById('consulta-resultado').innerHTML =
+      `<p class="vazio aviso">Escolha ${{ paciente: 'o paciente', lote: 'o lote' }[c.filtros[0].tipo] ?? 'o filtro'} acima para ver o resultado.</p>`;
   },
 
   async catalogo(tipo) {
@@ -256,19 +274,18 @@ const consultas = {
         opcoes = ui.opcoes(await consultas.catalogo('vacina'), 'codigo_vacina', 'nome');
         break;
       case 'marcar':
-        return `<label><input type="checkbox" name="${ui.esc(f.nome)}" value="1"> ${ui.esc(f.rotulo)}</label>`;
+        return `<label class="marcar"><input type="checkbox" name="${ui.esc(f.nome)}" value="1"> ${ui.esc(f.rotulo)}</label>`;
       default:
         opcoes = (f.opcoes ?? []).map(o => `<option value="${ui.esc(o)}">${ui.esc(o)}</option>`).join('');
     }
-    return `<label>${ui.esc(f.rotulo)}
-      <select name="${ui.esc(f.nome)}" ${f.obrigatorio ? 'required' : ''}>${vazio}${opcoes}</select></label>`;
+    return ui.campo(f.rotulo, `<select name="${ui.esc(f.nome)}" ${f.obrigatorio ? 'required' : ''}>${vazio}${opcoes}</select>`);
   },
 
   async executar() {
     const c = consultas.atual;
     const params = ui.lerForm(document.getElementById('consulta-parametros'));
     const alvo = document.getElementById('consulta-resultado');
-    alvo.innerHTML = '<p class="vazio">Executando...</p>';
+    alvo.innerHTML = '<p class="carregando">Calculando o resultado…</p>';
 
     const r = await api.get(c.url, Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '')));
     consultas.linhas = r.linhas.map(l => Object.fromEntries(r.colunas.map((col, i) => [col, l[i]])));
@@ -278,15 +295,14 @@ const consultas = {
     const visual = VISUAL[c.chave] ?? { kpis: [], graficos: [], filtros: [] };
     const filtros = visual.filtros.filter(col => r.colunas.includes(col));
     alvo.innerHTML = `
-      <div class="cards" id="consulta-kpis"></div>
+      <div class="kpis-mini" id="consulta-kpis"></div>
       <div class="graficos" id="consulta-graficos"></div>
       <div class="filtros-tela">
-        <input type="search" id="consulta-busca" placeholder="Buscar no resultado">
-        ${filtros.map(col => `<label>${ui.esc(consultas.nomeColuna(col))}
-          <select data-filtro="${ui.esc(col)}"><option value="">Todos</option>${
+        ${ui.campo('Buscar', '<input type="search" id="consulta-busca" placeholder="Nome, UBS, vacina…">', 'busca')}
+        ${filtros.map(col => ui.campo(consultas.nomeColuna(col), `<select data-filtro="${ui.esc(col)}"><option value="">Todos</option>${
             [...new Set(consultas.linhas.map(l => l[col]))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }))
-              .map(v => `<option value="${ui.esc(v)}">${ui.esc(v ?? '—')}</option>`).join('')}</select></label>`).join('')}
-        <span id="consulta-contagem" class="vazio"></span>
+              .map(v => `<option value="${ui.esc(v)}">${ui.esc(v ?? '—')}</option>`).join('')}</select>`)).join('')}
+        <span id="consulta-contagem" class="contagem"></span>
       </div>
       <div id="consulta-tabela" class="tabela-rolavel"></div>`;
 
@@ -306,13 +322,13 @@ const consultas = {
     const visual = VISUAL[consultas.atual.chave] ?? { kpis: [], graficos: [] };
     const ls = consultas.filtradas();
     document.getElementById('consulta-contagem').textContent =
-      `${ls.length} de ${consultas.linhas.length} linha(s)`;
+      `${charts.num(ls.length)} de ${charts.num(consultas.linhas.length)} linha(s)`;
 
     document.getElementById('consulta-kpis').innerHTML = visual.kpis.map(([rotulo, fn, sufixo = '']) => {
       const v = fn(ls);
       const texto = v === null || v === undefined || Number.isNaN(v) ? '—'
         : typeof v === 'number' ? charts.num(Math.round(v * 10) / 10) + sufixo : String(v);
-      return `<div class="card"><span>${ui.esc(rotulo)}</span><b>${ui.esc(texto)}</b></div>`;
+      return `<div class="kpi"><span class="kpi-rotulo">${ui.esc(rotulo)}</span><b class="kpi-valor${texto.length > 12 ? ' texto' : ''}">${ui.esc(texto)}</b></div>`;
     }).join('');
 
     document.getElementById('consulta-graficos').innerHTML = ls.length
@@ -336,7 +352,10 @@ const consultas = {
       .sort((a, b) => b.valor - a.valor);
   },
 
-  grafico(g, ls) {
+  // Nas análises cada gráfico ocupa a largura toda do resultado, então desenha mais largo.
+  grafico(g, ls) { return charts.largo(() => consultas.desenhar(g, ls), 760); },
+
+  desenhar(g, ls) {
     let svg, legenda = '';
     if (g.tipo === 'barras') {
       let grupos = consultas.agrupar(ls, g);
@@ -381,14 +400,11 @@ const consultas = {
     return `<figure><figcaption>${ui.esc(g.titulo)}</figcaption>${svg}${legenda}</figure>`;
   },
 
-  nomeColuna(c) {
-    const t = c.replace(/_/g, ' ');
-    return t.charAt(0).toUpperCase() + t.slice(1);
-  },
+  nomeColuna(c) { return ui.rotulo(c); },
 
   tabela(ls) {
     const alvo = document.getElementById('consulta-tabela');
-    if (!ls.length) { alvo.innerHTML = '<p class="vazio">Nenhuma linha.</p>'; return; }
+    if (!ls.length) { alvo.innerHTML = '<p class="vazio aviso">Nenhuma linha com esses filtros.</p>'; return; }
 
     const { coluna, desc } = consultas.ordem;
     if (coluna) {
@@ -399,19 +415,26 @@ const consultas = {
         return desc ? -r : r;
       });
     }
-    const seta = c => c === coluna ? (desc ? ' ▼' : ' ▲') : '';
+    const ordem = c => c === coluna ? (desc ? 'descending' : 'ascending') : 'none';
+    const seta = c => c === coluna ? `<i aria-hidden="true">${desc ? '↓' : '↑'}</i>` : '';
+    const numerica = c => ls.some(l => typeof l[c] === 'number');
     alvo.innerHTML = `<table class="tabela-consulta"><thead><tr>${consultas.colunas.map(c =>
-      `<th data-ordenar="${ui.esc(c)}">${ui.esc(consultas.nomeColuna(c))}${seta(c)}</th>`).join('')}</tr></thead>
+      `<th data-ordenar="${ui.esc(c)}" aria-sort="${ordem(c)}" tabindex="0"${numerica(c) ? ' class="num"' : ''}>${ui.esc(consultas.nomeColuna(c))}${seta(c)}</th>`).join('')}</tr></thead>
       <tbody>${ls.map(l => `<tr>${consultas.colunas.map(c => {
         const v = l[c];
         const ehSituacao = ['situacao', 'status', 'situacao_validade'].includes(c);
-        return `<td>${v === null ? '—' : ehSituacao ? ui.selo(v) : ui.esc(v)}</td>`;
+        return v === null ? '<td class="vazio">—</td>' : ehSituacao ? `<td>${ui.selo(v)}</td>` : ui.celula(c, v);
       }).join('')}</tr>`).join('')}</tbody></table>`;
 
-    alvo.querySelectorAll('[data-ordenar]').forEach(th => th.addEventListener('click', () => {
+    const ordenar = th => {
       const c = th.dataset.ordenar;
       consultas.ordem = { coluna: c, desc: consultas.ordem.coluna === c ? !consultas.ordem.desc : false };
       consultas.mostrar();
-    }));
+      alvo.querySelector(`[data-ordenar="${CSS.escape(c)}"]`)?.focus();
+    };
+    alvo.querySelectorAll('[data-ordenar]').forEach(th => {
+      th.addEventListener('click', () => ordenar(th));
+      th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ordenar(th); } });
+    });
   },
 };
