@@ -1,0 +1,16 @@
+# contexto de build enxuto: so src/ e web/ importam para a imagem
+.git
+.gitignore
+.gitattributes
+out
+bin
+*.class
+*.log
+hs_err_pid*
+lib
+config/app.properties
+db/00_usuario_app.sql
+README.md
+scripts
+.vscode
+.idea

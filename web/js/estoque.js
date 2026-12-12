@@ -14,7 +14,7 @@ const estoque = {
 
     aba.innerHTML = `
       ${ui.cabecalho({
-        num: '06', sobre: 'Logística', titulo: 'Estoque',
+        num: '06', sobre: 'Logística de estoque', titulo: 'Estoque',
         lede: 'Quantas doses de cada lote estão disponíveis em cada UBS. Registre entradas e ajuste contagens.',
       })}
 

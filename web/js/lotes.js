@@ -8,7 +8,7 @@ const lotes = {
 
     aba.innerHTML = `
       ${ui.cabecalho({
-        num: '05', sobre: 'Logística', titulo: 'Lotes',
+        num: '05', sobre: 'Logística de lotes', titulo: 'Lotes',
         lede: 'Cada lote tem vacina, fabricante e validade. Lotes já vencidos não podem ser cadastrados, e um lote com estoque ou dose aplicada não pode ser excluído.',
       })}
 

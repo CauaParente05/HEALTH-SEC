@@ -12,7 +12,7 @@ const pacientes = {
 
     aba.innerHTML = `
       ${ui.cabecalho({
-        num: '03', sobre: 'Cadastro', titulo: 'Pacientes',
+        num: '03', sobre: 'Cadastro de pacientes', titulo: 'Pacientes',
         lede: 'Quem é atendido na rede. Cada paciente tem uma UBS de referência e, se for menor de idade, um responsável.',
       })}
 

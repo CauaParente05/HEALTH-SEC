@@ -23,4 +23,10 @@ public final class AppConfig {
     }
 
     public static int porta() { return Integer.parseInt(props.getProperty("server.port", "8080")); }
+
+    public static String host() {
+        String env = System.getenv("SERVER_HOST");
+        if (env != null && !env.isBlank()) return env;
+        return props.getProperty("server.host", "127.0.0.1");
+    }
 }

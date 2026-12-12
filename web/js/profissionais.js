@@ -17,7 +17,7 @@ const profissionais = {
 
     aba.innerHTML = `
       ${ui.cabecalho({
-        num: '04', sobre: 'Cadastro', titulo: 'Profissionais',
+        num: '04', sobre: 'Cadastro de profissionais', titulo: 'Profissionais',
         lede: 'A equipe que aplica as doses. Cada cargo guarda só a informação que lhe cabe, ninguém pode supervisionar a si mesmo e quem já aplicou dose não pode ser excluído.',
       })}
 

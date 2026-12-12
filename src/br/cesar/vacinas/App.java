@@ -14,7 +14,8 @@ public class App {
         Routes.registrar(router);
 
         int porta = AppConfig.porta();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", porta), 0);
+        String host = AppConfig.host();
+        HttpServer server = HttpServer.create(new InetSocketAddress(host, porta), 0);
         server.createContext("/api", router);
         server.createContext("/", new StaticFiles("web"));
         server.start();

@@ -1,0 +1,44 @@
+# =====================================================================
+# HEALTH-SEC · sobe a aplicacao + MySQL ja carregado com os scripts db/.
+#   docker compose up --build
+#   -> app:  http://localhost:8080
+# =====================================================================
+
+services:
+  db:
+    image: mysql:8.0
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root_local
+      MYSQL_DATABASE: bd_vacinas_ubs
+      MYSQL_USER: ubs_vacinas_app
+      MYSQL_PASSWORD: app_local_secret
+    volumes:
+      - ./db:/opt/db:ro
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_local"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  app:
+    build: .
+    environment:
+      DB_URL: "jdbc:mysql://db:3306/bd_vacinas_ubs?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Recife&characterEncoding=UTF-8"
+      DB_USER: ubs_vacinas_app
+      DB_PASSWORD: app_local_secret
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dbdata:
